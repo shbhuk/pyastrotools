@@ -12,6 +12,16 @@ import argparse
 
 import matplotlib.pyplot as plt
 
+
+def is_valid_decimal(s):
+	try:
+		float(s)
+	except ValueError:
+		return False
+	else:
+		return True
+
+
 def ispositive(i):
 	if i<0:
 		return format(i, '.2f')
