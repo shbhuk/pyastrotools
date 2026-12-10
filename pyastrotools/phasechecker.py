@@ -15,7 +15,7 @@ from astroplan import EclipsingSystem, FixedTarget
 from astroplan import (PrimaryEclipseConstraint, is_event_observable, AtNightConstraint, AltitudeConstraint, LocalTimeConstraint,MoonSeparationConstraint)
 from astroquery.simbad import Simbad
 from astropy.coordinates import SkyCoord, EarthLocation, AltAz
-from astropy.coordinates import get_sun,get_moon
+from astropy.coordinates import get_sun,get_body
 
 from pyastrotools.observing_tools import find_location, find_utc_offset
 
@@ -26,25 +26,36 @@ Dec = 13.273706
 pl_tranmid = 2459553.71670012
 pl_orbper = 20.35829214
 
-
 pl_name = "TIC-140834213 b"
 RA = 76.009409
 Dec = 74.502532
 pl_tranmid = 2458994.0838406
 pl_orbper = 8.979226879
 
-pl_name = "TOI-7393  b"
-RA = 227.359837
-Dec = 55.981056
-pl_tranmid = 2460369.40819655
-pl_orbper =3.33708467
+pl_name = "TOI-6317 b"
+RA = 26.193227
+Dec = 34.244089
+pl_tranmid = 2459903.35168234
+pl_orbper = 4.24383548
+
+pl_name = "TOI-5859 b"
+RA = 285.361705
+Dec = 29.021536
+pl_tranmid = 2459794.556309 
+pl_orbper = 3.3787501 
+
+pl_name = "TOI-6434 b"
+RA = 117.328732
+Dec = -11.242347
+pl_tranmid = 2460692.74165
+pl_orbper = 2.77791  
 
 
-pl_name = "TOI-5873 b"
-RA  = 324.986222
-Dec = 1.29336
-pl_tranmid = 2459797.48248823
-pl_orbper = 0.41314288
+# pl_name = "TOI-5873 b"
+# RA  = 324.986222
+# Dec = 1.29336
+# pl_tranmid = 2459797.48248823
+# pl_orbper = 0.41314288
 
 # """
 
@@ -67,16 +78,16 @@ pl_orbper = 0.41314288
 # pl_tranmid = 2458361.1614476
 # pl_orbper = 7.5957680
 
-pl_name = "TIC-311276853 b"
-RA = 247.739002
-Dec = 26.106951
-pl_tranmid = 2458987.47200494
-pl_orbper = 5.16954679
+# pl_name = "TIC-311276853 b"
+# RA = 247.739002
+# Dec = 26.106951
+# pl_tranmid = 2458987.47200494
+# pl_orbper = 5.16954679
 
 
 # Run 1
-QueryStartDate =  Time(datetime.datetime(2026, 5, 1), format='datetime')
-QueryEndDate = Time(datetime.datetime(2026, 9, 1), format='datetime')
+QueryStartDate =  Time(datetime.datetime(2026, 11, 22), format='datetime')
+QueryEndDate = Time(datetime.datetime(2026, 11, 30), format='datetime')
 
 
 # QueryStartDate = Time(datetime.datetime(2023, 11, 9), format='datetime')
@@ -86,7 +97,9 @@ QueryEndDate = Time(datetime.datetime(2026, 9, 1), format='datetime')
 QueryPhases = [[0.05, 0.15], [0.20, 0.30], [0.30, 0.40], [0.40, 0.60], [0.60, 0.70], [0.70, 0.80], [0.85, 0.95]]
 # QueryPhases = [[0.0,  0.999]]
 # QueryPhases = [[0.001, 0.999]]
-QueryPhases = [[0.64, 0.86]]
+# QueryPhases = [[0.64, 0.86]]
+QueryPhases = [[0.05, 0.25], [0.25, 0.475], [0.52, 0.75], [0.75, 0.95]]
+
 
 # Transit is 0
 # RV min is 0.25
@@ -98,12 +111,12 @@ QueryPhases = [[0.64, 0.86]]
 
 ObsName = "Keck"
 MinMoonSeparation = 10
-MinAltitude = 45
+MinAltitude = 42
 MaxAltitude = 85
 
-ObsName = "McDonald"
-MinAltitude = 45
-MaxAltitude = 60
+# ObsName = "McDonald"
+# MinAltitude = 45
+# MaxAltitude = 60
 
 PlotDirectory = r"C:\Users\skanodia\Documents\PSU\Proposals\GeminiNorth\2023B\2023B_ObservingFiles"
 # PlotDirectory = r"C:\Users\skanodia\Documents\PSU\M_dwarves\TSLs\UT23-3-010"
@@ -147,7 +160,7 @@ for QueryPhase in QueryPhases:
 
 		# Moon and Sun AltAz
 		SunAltAz = get_sun(TimeObs).transform_to(FrameObsNight)
-		MoonObj = get_moon(TimeObs)
+		MoonObj = get_body("moon", TimeObs, Location)
 		MoonAltAz = MoonObj.transform_to(FrameObsNight)
 		MoonSeparation = MoonObj.separation(Target).deg
 		MoonIllumination = Observatory.moon_illumination(ObsTime)
@@ -164,8 +177,8 @@ for QueryPhase in QueryPhases:
 		if (Interval.value*24*60) < 30: continue # Too short a visit.
 
 
-		# SurvivingWindows += SurvivingTimes[0].iso[:-6]+'00' + '\t' + "{:02d}:{:02d}\n".format(int(round(Interval.value*24//1)), int(round((Interval.value*24%1)*60)))
-		SurvivingWindows += SurvivingTimes[0].isot[:-6]+'00' + ' \t ' + "{:02d}:{:02d} \t {:.02f} \n".format(int(round(Interval.value*24//1)), int(round((Interval.value*24%1)*60)), PhaseObs[np.argmax(TargetAltAz.alt.value)])
+		SurvivingWindows += SurvivingTimes[0].iso[:-6]+'00' + '\t' + "{:02d}:{:02d}\n".format(int(round(Interval.value*24//1)), int(round((Interval.value*24%1)*60)))
+		# SurvivingWindows += SurvivingTimes[0].isot[:-6]+'00' + ' \t ' + "{:02d}:{:02d} \t {:.02f} \n".format(int(round(Interval.value*24//1)), int(round((Interval.value*24%1)*60)), PhaseObs[np.argmax(TargetAltAz.alt.value)])
 
 		if PlotAirmass:
 
