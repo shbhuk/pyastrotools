@@ -85,7 +85,7 @@ Gaia specific functions
 '''
 
 import numpy as np
-import math, os
+import math, os, re
 from scipy import stats
 from scipy.interpolate import interp1d, griddata
 import warnings
@@ -108,6 +108,9 @@ from astroquery.mast import Catalogs
 c = ac.c.value #[m/s]
 
 CodeDir = os.path.dirname(os.path.abspath(__file__))
+
+Simbad.server = 'simbad.harvard.edu'
+
 
 
 
@@ -367,64 +370,74 @@ def change_spectral_bin(wavelength=None, nu=None, dnu=None, dlambda = None):
 
 
 def _QuerySimbad(Name, ReturnAll=False):
-	'''
-	Function to query Simbad for following stellar information RA, Dec, PMRA, PMDec, Parallax Epoch
-	INPUTS:
-		name = Name of source. Example
+    '''
+    Query SIMBAD (astroquery >= 0.4.8) for stellar information:
+    RA, Dec, PMRA, PMDec, parallax, RV, epoch, spectral type and UBVRIJHK magnitudes.
 
+    INPUTS:
+        Name = Name of source. Example: 'GJ 699'
+        ReturnAll = If True, also return the full astropy Table from SIMBAD
 
-	'''
-	warning = []
+    OUTPUTS:
+        star = dict with ra, dec (deg, ICRS), pmra, pmdec (mas/yr), px (mas), rv (m/s),
+               epoch (JD, J2000), sp_type and Umag ... Kmag.
+               Values missing in SIMBAD are returned as np.nan ('' for sp_type).
+        warning = list of warning strings
+        obj = astropy Table returned by SIMBAD (only if ReturnAll=True)
+    '''
+    warning = []
 
-	print('Querying SIMBAD for {}'.format(Name))
+    print('Querying SIMBAD for {}'.format(Name))
 
-	customSimbad = Simbad()
-	customSimbad.add_votable_fields('ra(2;A;ICRS;J2000)', 'dec(2;D;ICRS;J2000)','pm', 'plx','parallax','rv_value', 'sptype',
-	'flux(U)','flux(B)','flux(V)','flux(R)','flux(I)','flux(J)','flux(H)','flux(K)', 'ids')
-	#Simbad.list_votable_fields()
-	customSimbad.remove_votable_fields( 'coordinates')
-	#Simbad.get_field_description('orv')
-	obj = customSimbad.query_object(Name)
-	if obj is None:
-		raise ValueError('ERROR: {} target not found. Check target name or enter RA,Dec,PMRA,PMDec,Plx,RV,Epoch manually\n\n'.format(Name))
-	else:
-		warning += ['{} queried from SIMBAD.'.format(Name)]
+    customSimbad = Simbad()
+    customSimbad.server = 'simbad.harvard.edu'
+    customSimbad.add_votable_fields('pmra', 'pmdec', 'parallax', 'rvz_radvel', 'sp_type',
+                                    'U', 'B', 'V', 'R', 'I', 'J', 'H', 'K', 'ids')
 
-	# Check for masked values
-	if all([not x for x in [obj.mask[0][i] for i in obj.colnames]])==False:
-		warning += ['Masked values present in output']
+    obj = customSimbad.query_object(Name)
+    if obj is None or len(obj) == 0:
+        raise ValueError('ERROR: {} target not found. Check target name or enter RA,Dec,PMRA,PMDec,Plx,RV,Epoch manually\n\n'.format(Name))
+    warning += ['{} queried from SIMBAD.'.format(Name)]
 
+    def _get(col, missing=np.nan):
+        '''First-row value of a column, or `missing` if SIMBAD has no value.'''
+        v = obj[col][0]
+        return missing if np.ma.is_masked(v) else v
 
-	obj = obj.filled(None)
+    # Columns are lowercase now, except the filter names (U, B, V, ...)
+    cols = ['ra', 'dec', 'pmra', 'pmdec', 'plx_value', 'rvz_radvel', 'sp_type',
+            'U', 'B', 'V', 'R', 'I', 'J', 'H', 'K']
+    masked = [c for c in cols if np.ma.is_masked(obj[c][0])]
+    if masked:
+        warning += ['Masked values present in output: {}'.format(', '.join(masked))]
 
-	pos = SkyCoord(ra=obj['RA_2_A_ICRS_J2000'],dec=obj['DEC_2_D_ICRS_J2000'],unit=(u.hourangle, u.deg))
-	ra = pos.ra.value[0]
-	dec = pos.dec.value[0]
-	pmra = obj['PMRA'][0]
-	pmdec = obj['PMDEC'][0]
-	plx = obj['PLX_VALUE'][0]
-	rv = obj['RV_VALUE'][0] * 1000 #SIMBAD output is in km/s. Converting to m/s
-	epoch = 2451545.0
-	sp_type = obj['SP_TYPE'][0]
+    rv = _get('rvz_radvel')
+    star = {'ra': float(_get('ra')),            # deg, ICRS (no conversion needed any more)
+            'dec': float(_get('dec')),
+            'pmra': float(_get('pmra')),         # mas/yr
+            'pmdec': float(_get('pmdec')),
+            'px': float(_get('plx_value')),      # mas
+            'rv': float(rv) * 1000,              # SIMBAD gives km/s; converting to m/s
+            'epoch': 2451545.0,                  # SIMBAD coordinates are at epoch J2000
+            'sp_type': str(_get('sp_type', missing='')),
+            'Umag': float(_get('U')), 'Bmag': float(_get('B')), 'Vmag': float(_get('V')),
+            'Rmag': float(_get('R')), 'Imag': float(_get('I')), 'Jmag': float(_get('J')),
+            'Hmag': float(_get('H')), 'Kmag': float(_get('K'))}
 
-	star = {'ra':ra,'dec':dec,'pmra':pmra,'pmdec':pmdec,'px':plx,'rv':rv,'epoch':epoch, 'sp_type':sp_type,
-	'Umag':obj['FLUX_U'][0],'Bmag':obj['FLUX_B'][0],'Vmag':obj['FLUX_V'][0],'Rmag':obj['FLUX_R'][0],
-	'Imag':obj['FLUX_I'][0],'Jmag':obj['FLUX_J'][0],'Hmag':obj['FLUX_H'][0],'Kmag':obj['FLUX_K'][0]}
+    if ReturnAll:
+        return star, warning, obj
+    else:
+        return star, warning
 
-	if ReturnAll:
-		return star, warning, obj
-	else:
-		return star,warning
-
-
-def _QueryTIC(Name, Radius=2):
+def _QueryTIC(Name):
 	"""
 	Query the TIC Catalogue
 
-	Name: Name to query catalogue. For example 'Proxima' or 'TIC 172370679'
+	Name: TIC ID to query TIC catalogue. '172370679'
 	Radius: Radius in arcseconds to query
 	"""
-	_d = Catalogs.query_object(Name.replace(' ', '').replace('-', '').lower(), radius=Radius*u.arcsec, catalog="TIC").to_pandas()
+	TICIdentifier = int(re.sub(r'\D', '', Name))
+	_d = Catalogs.query_criteria(catalog="TIC", ID=TICIdentifier).to_pandas()
 
 	return _d
 
