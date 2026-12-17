@@ -19,6 +19,7 @@ setup(name='pyastrotools',
 		  'astroplan',
 		  'uncertainties', 
 		  'pandas',
+		  'lxml',
 		  'openpyxl',
 		   'matplotlib==3.5.2',
 		   'mrexo==1.1.5', # Need this for the mass prediction
